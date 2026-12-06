@@ -9,6 +9,7 @@ import doctorRoutes from './routes/doctorRoutes.js';
 import expenseRoutes from './routes/expenseRoutes.js';
 import accountingRoutes from './routes/accountingRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import appointmentRoutes from './routes/appointmentRoutes.js';
 
 if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET is missing in backend/.env');
@@ -29,6 +30,7 @@ app.use('/api', doctorRoutes);
 app.use('/api', expenseRoutes);
 app.use('/api', accountingRoutes);
 app.use('/api', reportRoutes);
+app.use('/api', appointmentRoutes);
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
 

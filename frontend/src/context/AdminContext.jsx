@@ -121,6 +121,17 @@ const AdminContextProvider = (props) => {
   // ---- Reports (type: income | doctor-payments | expenses | profit-loss) ----
   const getReport = useCallback((type, params) => request('get', `/reports/${type}`, { params }), [request])
 
+  // ---- Appointments (calendar) ----
+  const getAppointments = useCallback((params) => request('get', '/appointments', { params }), [request])
+  const getAppointmentSummary = useCallback((params) => request('get', '/appointments/summary', { params }), [request])
+  const getTomorrowAppointments = useCallback(() => request('get', '/appointments/tomorrow'), [request])
+  const getAppointmentById = useCallback((id) => request('get', `/appointments/${id}`), [request])
+  const addAppointment = useCallback((body) => request('post', '/appointments', { data: body }), [request])
+  const updateAppointment = useCallback((id, body) => request('put', `/appointments/${id}`, { data: body }), [request])
+  const rescheduleAppointment = useCallback((id, body) => request('patch', `/appointments/${id}/reschedule`, { data: body }), [request])
+  const changeAppointmentStatus = useCallback((id, body) => request('patch', `/appointments/${id}/status`, { data: body }), [request])
+  const updateAppointmentReminder = useCallback((id, body) => request('patch', `/appointments/${id}/reminder`, { data: body }), [request])
+
   const value = {
     aToken,
     setAToken,
@@ -156,6 +167,15 @@ const AdminContextProvider = (props) => {
     reverseExpense,
     getAccountingDashboard,
     getReport,
+    getAppointments,
+    getAppointmentSummary,
+    getTomorrowAppointments,
+    getAppointmentById,
+    addAppointment,
+    updateAppointment,
+    rescheduleAppointment,
+    changeAppointmentStatus,
+    updateAppointmentReminder,
   }
 
   return <AdminContext.Provider value={value}>{props.children}</AdminContext.Provider>

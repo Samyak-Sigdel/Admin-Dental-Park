@@ -1,12 +1,13 @@
 import { useContext, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { BarChart3, FileText, LayoutDashboard, LogOut, Menu, Receipt, Smile, Stethoscope, UserPlus, Users, X } from 'lucide-react'
+import { BarChart3, CalendarDays, FileText, LayoutDashboard, LogOut, Menu, Receipt, Smile, Stethoscope, UserPlus, Users, X } from 'lucide-react'
 import { AdminContext } from '../../context/AdminContext.jsx'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/patients', label: 'Patients', icon: Users, end: true },
   { to: '/patients/add', label: 'Add Patient', icon: UserPlus, end: true },
+  { to: '/calendar', label: 'Calendar', icon: CalendarDays, end: false },
   { to: '/doctors', label: 'Doctor Payments', icon: Stethoscope, end: false },
   { to: '/expenses', label: 'Expenses', icon: Receipt, end: false },
   { to: '/accounting', label: 'Accounting', icon: BarChart3, end: false },

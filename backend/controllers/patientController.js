@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Patient, { PATIENT_CATEGORIES } from '../models/Patient.js';
 import Treatment from '../models/Treatment.js';
 import PatientPayment from '../models/PatientPayment.js';
+import Appointment from '../models/Appointment.js';
 import { getFinanceSummaries } from '../utils/finance.js';
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -196,21 +197,28 @@ export const updatePatient = async (req, res, next) => {
 };
 
 // DELETE /api/patients/:id
-// A patient with treatment or payment records cannot be deleted: financial records must be kept.
+// A patient with treatment, payment or appointment records cannot be deleted: these records must be kept.
 export const deletePatient = async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid patient id' });
     }
 
-    const [treatmentCount, paymentCount] = await Promise.all([
+    const [treatmentCount, paymentCount, appointmentCount] = await Promise.all([
       Treatment.countDocuments({ patient: req.params.id }),
       PatientPayment.countDocuments({ patient: req.params.id }),
+      Appointment.countDocuments({ patient: req.params.id }),
     ]);
     if (treatmentCount > 0 || paymentCount > 0) {
       return res.status(409).json({
         success: false,
         message: 'This patient has treatment or payment records and cannot be deleted. Financial records must be kept.',
+      });
+    }
+    if (appointmentCount > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'This patient has appointment records and cannot be deleted. Appointment history must be kept.',
       });
     }
 
