@@ -5,6 +5,8 @@ import { AlertCircle, ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { AdminContext } from '../context/AdminContext.jsx'
 import Spinner from '../components/common/Spinner.jsx'
 import BsDateInput from '../components/common/BsDateInput.jsx'
+import PatientPayments from '../components/patients/PatientPayments.jsx'
+import PatientDoctors from '../components/patients/PatientDoctors.jsx'
 import { CATEGORIES } from '../components/patients/PatientFilters.jsx'
 import { formatDate } from '../components/patients/PatientTable.jsx'
 import { adToBs, bsToAdIso, formatAd } from '../utils/nepaliDate.js'
@@ -86,11 +88,14 @@ const PatientCard = () => {
   const handleSave = async (e) => {
     e.preventDefault()
 
-    // Nepali date -> English date for the backend
-    const ad = bsToAdIso(form.registrationDate)
-    if (!ad) {
-      setFormErrors({ registrationDate: 'Enter a valid Nepali date as YYYY-MM-DD (e.g. 2083-08-15)' })
-      return
+    // Nepali date -> English date for the backend. A blank date keeps the existing date.
+    let ad = ''
+    if (form.registrationDate) {
+      ad = bsToAdIso(form.registrationDate)
+      if (!ad) {
+        setFormErrors({ registrationDate: 'Enter a valid Nepali date as YYYY-MM-DD (e.g. 2083-08-15)' })
+        return
+      }
     }
 
     setSaving(true)
@@ -98,7 +103,8 @@ const PatientCard = () => {
     const res = await updatePatient(id, { ...form, registrationDate: ad })
     setSaving(false)
     if (res.success) {
-      setPatient(res.patient)
+      // The update response has no payment summary, so keep the one we already loaded
+      setPatient((old) => ({ ...res.patient, finance: old?.finance }))
       setEditing(false)
       toast.success(res.message || 'Patient updated successfully')
     } else {
@@ -145,7 +151,7 @@ const PatientCard = () => {
   )
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-4xl">
       <Link to="/patients" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
         <ArrowLeft className="h-4 w-4" /> Back to patients
       </Link>
@@ -154,7 +160,7 @@ const PatientCard = () => {
         <div className="flex flex-col gap-3 border-b border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl font-semibold text-slate-900">Patient Card</h1>
-            <p className="text-sm text-slate-500">Reg. No: {patient.registrationNumber}</p>
+            <p className="text-sm text-slate-500">Reg. No: {patient.registrationNumber || '-'}</p>
           </div>
           {!editing && (
             <div className="flex gap-2">
@@ -207,6 +213,7 @@ const PatientCard = () => {
                 onChange={handleField}
                 className={inputClass}
               >
+                <option value="">No category</option>
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -249,13 +256,20 @@ const PatientCard = () => {
         )}
       </div>
 
+      {/* Treatments, payments and payment history */}
+      <PatientPayments patientId={id} />
+
+      {/* External doctors and what the clinic pays them */}
+      <PatientDoctors patientId={id} />
+
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
             <h2 className="text-lg font-semibold text-slate-900">Delete patient?</h2>
             <p className="mt-2 text-sm text-slate-600">
-              <span className="font-medium">{patient.patientName}</span> ({patient.registrationNumber}) will be
-              permanently removed. This cannot be undone.
+              <span className="font-medium">{patient.patientName || 'This patient'}</span>
+              {patient.registrationNumber ? ` (${patient.registrationNumber})` : ''} will be permanently removed. This
+              cannot be undone. A patient with treatment or payment records cannot be deleted.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button

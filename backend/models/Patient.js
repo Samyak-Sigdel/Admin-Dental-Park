@@ -9,7 +9,7 @@ const patientSchema = new mongoose.Schema(
     address: { type: String, trim: true, maxlength: 300, default: '' },
     contactNumber: { type: String, trim: true, maxlength: 20, default: '' },
     registrationNumber: { type: String, trim: true, uppercase: true, maxlength: 40, default: '' },
-    patientCategory: { type: String, required: true, enum: PATIENT_CATEGORIES },
+    patientCategory: { type: String, enum: [...PATIENT_CATEGORIES, ''], default: '' },
   },
   { timestamps: true } // adds createdAt and updatedAt
 );

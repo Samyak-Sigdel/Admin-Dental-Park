@@ -18,15 +18,11 @@ const emptyForm = () => ({
   patientCategory: '',
 })
 
+// Nothing is required. Anything that IS typed must still be valid.
 const validate = (f) => {
   const e = {}
-  if (!f.registrationDate) e.registrationDate = 'Registration date is required'
-  else if (!isValidBs(f.registrationDate)) e.registrationDate = 'Enter a valid Nepali date as YYYY-MM-DD (e.g. 2083-08-15)'
-  if (!f.patientName.trim()) e.patientName = 'Patient name is required'
-  if (!f.address.trim()) e.address = 'Address is required'
-if (f.contactNumber.trim() && !/^\+?[0-9\s-]{7,15}$/.test(f.contactNumber.trim())) e.contactNumber = 'Enter a valid contact number (7-15 digits)'
-  if (!f.registrationNumber.trim()) e.registrationNumber = 'Registration number is required'
-  if (!f.patientCategory) e.patientCategory = 'Please select a category'
+  if (f.registrationDate && !isValidBs(f.registrationDate)) e.registrationDate = 'Enter a valid Nepali date as YYYY-MM-DD (e.g. 2083-08-15)'
+  if (f.contactNumber.trim() && !/^\+?[0-9\s-]{7,15}$/.test(f.contactNumber.trim())) e.contactNumber = 'Enter a valid contact number (7-15 digits)'
   return e
 }
 
@@ -58,7 +54,8 @@ const AddPatient = () => {
     setSaving(true)
     const res = await addPatient({
       ...form,
-      registrationDate: bsToAdIso(form.registrationDate), // Nepali date -> English date
+      // Nepali date -> English date. A blank date makes the backend use today's date.
+      registrationDate: form.registrationDate ? bsToAdIso(form.registrationDate) : '',
       patientName: form.patientName.trim(),
       address: form.address.trim(),
       contactNumber: form.contactNumber.trim(),
@@ -107,7 +104,7 @@ const AddPatient = () => {
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label htmlFor="registrationDate" className={label}>Registration Date (B.S.) *</label>
+            <label htmlFor="registrationDate" className={label}>Registration Date (B.S.)</label>
             <BsDateInput
               id="registrationDate"
               name="registrationDate"
@@ -120,19 +117,19 @@ const AddPatient = () => {
           </div>
 
           <div>
-            <label htmlFor="registrationNumber" className={label}>Registration Number *</label>
+            <label htmlFor="registrationNumber" className={label}>Registration Number</label>
             <input id="registrationNumber" name="registrationNumber" type="text" value={form.registrationNumber} onChange={handleChange} placeholder="e.g. DP-0001" className={input('registrationNumber')} />
             {err('registrationNumber')}
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="patientName" className={label}>Patient Name *</label>
+            <label htmlFor="patientName" className={label}>Patient Name</label>
             <input id="patientName" name="patientName" type="text" value={form.patientName} onChange={handleChange} placeholder="Full name" className={input('patientName')} />
             {err('patientName')}
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="address" className={label}>Address *</label>
+            <label htmlFor="address" className={label}>Address</label>
             <textarea id="address" name="address" rows={3} value={form.address} onChange={handleChange} placeholder="Street, city" className={input('address')} />
             {err('address')}
           </div>
@@ -144,7 +141,7 @@ const AddPatient = () => {
           </div>
 
           <div>
-            <label htmlFor="patientCategory" className={label}>Patient Category *</label>
+            <label htmlFor="patientCategory" className={label}>Patient Category</label>
             <select id="patientCategory" name="patientCategory" value={form.patientCategory} onChange={handleChange} className={input('patientCategory')}>
               <option value="">Select category</option>
               {CATEGORIES.map((c) => (

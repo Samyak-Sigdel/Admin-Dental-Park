@@ -3,6 +3,8 @@ import fs from 'fs';
 import mongoose from 'mongoose';
 import xlsx from 'xlsx';
 import Patient, { PATIENT_CATEGORIES } from '../models/Patient.js';
+import Treatment from '../models/Treatment.js';
+import PatientPayment from '../models/PatientPayment.js';
 
 // ============ EDIT THIS: the column names in the first row of your Excel file ============
 // They must match your Excel headers exactly (capital letters and spaces).
@@ -117,7 +119,7 @@ rows.forEach((r, i) => {
     doc.registrationDate = fallbackDate;
   }
 
-  // Use the same rules as the database model (name required, category must be one of the 4, phone max 20 characters, etc.)
+  // Use the same rules as the database model (category must be one of the 4 or blank, phone max 20 characters, etc.)
   const problem = new Patient(doc).validateSync();
   if (problem) {
     errors.push(`Row ${rowNo} (Reg ${doc.registrationNumber || 'blank'}): ${Object.values(problem.errors).map((e) => e.message).join('; ')}`);
@@ -145,6 +147,18 @@ if (!reset) {
 
 // ---------- Delete everything and import ----------
 await mongoose.connect(process.env.MONGO_URI || process.env.MONGODB_URI);
+
+// Safety: deleting all patients would leave treatments and payments pointing at patients that no longer exist.
+const financeCount = (await Treatment.countDocuments()) + (await PatientPayment.countDocuments());
+if (financeCount > 0) {
+  console.error(
+    `\nSTOPPED: the database already has ${financeCount} treatment/payment record(s). ` +
+      'Deleting all patients would break them. Nothing was changed.'
+  );
+  await mongoose.disconnect();
+  process.exit(1);
+}
+
 try {
   const existing = await Patient.find().lean();
   const backupFile = `patients-backup-${Date.now()}.json`;

@@ -89,6 +89,38 @@ const AdminContextProvider = (props) => {
   const updatePatient = useCallback((id, body) => request('put', `/patients/${id}`, { data: body }), [request])
   const deletePatient = useCallback((id) => request('delete', `/patients/${id}`), [request])
 
+  // ---- Patient treatments and payments ----
+  const getPatientFinance = useCallback((id) => request('get', `/patients/${id}/finance`), [request])
+  const addTreatment = useCallback((body) => request('post', '/treatments', { data: body }), [request])
+  const updateTreatment = useCallback((id, body) => request('put', `/treatments/${id}`, { data: body }), [request])
+  const cancelTreatment = useCallback((id, body) => request('post', `/treatments/${id}/cancel`, { data: body }), [request])
+  const addPayment = useCallback((body) => request('post', '/payments', { data: body }), [request])
+  const reversePayment = useCallback((id, body) => request('post', `/payments/${id}/reverse`, { data: body }), [request])
+
+  // ---- Doctors, doctor assignments and doctor payments ----
+  const getDoctors = useCallback((params) => request('get', '/doctors', { params }), [request])
+  const addDoctor = useCallback((body) => request('post', '/doctors', { data: body }), [request])
+  const updateDoctor = useCallback((id, body) => request('put', `/doctors/${id}`, { data: body }), [request])
+  const getDoctorById = useCallback((id) => request('get', `/doctors/${id}`), [request])
+  const getPatientDoctorAssignments = useCallback((patientId) => request('get', `/patients/${patientId}/doctor-assignments`), [request])
+  const addDoctorAssignment = useCallback((body) => request('post', '/doctor-assignments', { data: body }), [request])
+  const updateDoctorAssignment = useCallback((id, body) => request('put', `/doctor-assignments/${id}`, { data: body }), [request])
+  const cancelDoctorAssignment = useCallback((id, body) => request('post', `/doctor-assignments/${id}/cancel`, { data: body }), [request])
+  const addDoctorPayment = useCallback((body) => request('post', '/doctor-payments', { data: body }), [request])
+  const reverseDoctorPayment = useCallback((id, body) => request('post', `/doctor-payments/${id}/reverse`, { data: body }), [request])
+
+  // ---- Expenses ----
+  const getExpenses = useCallback((params) => request('get', '/expenses', { params }), [request])
+  const getExpenseCategories = useCallback(() => request('get', '/expenses/categories'), [request])
+  const addExpense = useCallback((body) => request('post', '/expenses', { data: body }), [request])
+  const reverseExpense = useCallback((id, body) => request('post', `/expenses/${id}/reverse`, { data: body }), [request])
+
+  // ---- Accounting dashboard ----
+  const getAccountingDashboard = useCallback((params) => request('get', '/accounting/dashboard', { params }), [request])
+
+  // ---- Reports (type: income | doctor-payments | expenses | profit-loss) ----
+  const getReport = useCallback((type, params) => request('get', `/reports/${type}`, { params }), [request])
+
   const value = {
     aToken,
     setAToken,
@@ -102,6 +134,28 @@ const AdminContextProvider = (props) => {
     getPatientById,
     updatePatient,
     deletePatient,
+    getPatientFinance,
+    addTreatment,
+    updateTreatment,
+    cancelTreatment,
+    addPayment,
+    reversePayment,
+    getDoctors,
+    addDoctor,
+    updateDoctor,
+    getDoctorById,
+    getPatientDoctorAssignments,
+    addDoctorAssignment,
+    updateDoctorAssignment,
+    cancelDoctorAssignment,
+    addDoctorPayment,
+    reverseDoctorPayment,
+    getExpenses,
+    getExpenseCategories,
+    addExpense,
+    reverseExpense,
+    getAccountingDashboard,
+    getReport,
   }
 
   return <AdminContext.Provider value={value}>{props.children}</AdminContext.Provider>

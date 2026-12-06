@@ -1,12 +1,16 @@
 import { useContext, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, LogOut, Menu, Smile, UserPlus, Users, X } from 'lucide-react'
+import { BarChart3, FileText, LayoutDashboard, LogOut, Menu, Receipt, Smile, Stethoscope, UserPlus, Users, X } from 'lucide-react'
 import { AdminContext } from '../../context/AdminContext.jsx'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/patients', label: 'Patients', icon: Users },
-  { to: '/patients/add', label: 'Add Patient', icon: UserPlus },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/patients', label: 'Patients', icon: Users, end: true },
+  { to: '/patients/add', label: 'Add Patient', icon: UserPlus, end: true },
+  { to: '/doctors', label: 'Doctor Payments', icon: Stethoscope, end: false },
+  { to: '/expenses', label: 'Expenses', icon: Receipt, end: false },
+  { to: '/accounting', label: 'Accounting', icon: BarChart3, end: false },
+  { to: '/reports', label: 'Reports', icon: FileText, end: false },
 ]
 
 const AdminLayout = () => {
@@ -46,8 +50,8 @@ const AdminLayout = () => {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end className={linkClass} onClick={() => setOpen(false)}>
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={linkClass} onClick={() => setOpen(false)}>
               <Icon className="h-5 w-5" />
               {label}
             </NavLink>

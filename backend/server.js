@@ -4,6 +4,11 @@ import cors from 'cors';
 import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import patientRoutes from './routes/patientRoutes.js';
+import financeRoutes from './routes/financeRoutes.js';
+import doctorRoutes from './routes/doctorRoutes.js';
+import expenseRoutes from './routes/expenseRoutes.js';
+import accountingRoutes from './routes/accountingRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
 
 if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET is missing in backend/.env');
@@ -19,6 +24,11 @@ app.use(express.json({ limit: '10kb' }));
 app.get('/', (req, res) => res.json({ success: true, message: 'Dental Park API is running' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/patients', patientRoutes);
+app.use('/api', financeRoutes);
+app.use('/api', doctorRoutes);
+app.use('/api', expenseRoutes);
+app.use('/api', accountingRoutes);
+app.use('/api', reportRoutes);
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
 

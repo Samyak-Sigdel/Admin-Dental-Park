@@ -8,6 +8,11 @@ import Dashboard from './pages/Dashboard.jsx'
 import PatientList from './pages/PatientList.jsx'
 import AddPatient from './pages/AddPatient.jsx'
 import PatientCard from './pages/PatientCard.jsx'
+import DoctorPayments from './pages/DoctorPayments.jsx'
+import DoctorDetail from './pages/DoctorDetail.jsx'
+import Expenses from './pages/Expenses.jsx'
+import AccountingDashboard from './pages/AccountingDashboard.jsx'
+import Reports from './pages/Reports.jsx'
 
 const App = () => {
   return (
@@ -23,6 +28,11 @@ const App = () => {
             <Route path="/patients" element={<PatientList />} />
             <Route path="/patients/add" element={<AddPatient />} />
             <Route path="/patients/:id" element={<PatientCard />} />
+            <Route path="/doctors" element={<DoctorPayments />} />
+            <Route path="/doctors/:id" element={<DoctorDetail />} />
+            <Route path="/expenses" element={<Expenses />} />
+            <Route path="/accounting" element={<AccountingDashboard />} />
+            <Route path="/reports" element={<Reports />} />
           </Route>
         </Route>
 
