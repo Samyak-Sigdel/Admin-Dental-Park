@@ -132,6 +132,12 @@ const AdminContextProvider = (props) => {
   const changeAppointmentStatus = useCallback((id, body) => request('patch', `/appointments/${id}/status`, { data: body }), [request])
   const updateAppointmentReminder = useCallback((id, body) => request('patch', `/appointments/${id}/reminder`, { data: body }), [request])
 
+  // ---- Treatment photos (the image files themselves go straight to Cloudinary) ----
+  const getPatientPhotos = useCallback((patientId) => request('get', `/patients/${patientId}/photos`), [request])
+  const getPhotoUploadSignature = useCallback((treatmentId, body) => request('post', `/treatments/${treatmentId}/photos/signature`, { data: body }), [request])
+  const savePhoto = useCallback((treatmentId, body) => request('post', `/treatments/${treatmentId}/photos`, { data: body }), [request])
+  const deletePhoto = useCallback((id) => request('delete', `/photos/${id}`), [request])
+
   const value = {
     aToken,
     setAToken,
@@ -176,6 +182,10 @@ const AdminContextProvider = (props) => {
     rescheduleAppointment,
     changeAppointmentStatus,
     updateAppointmentReminder,
+    getPatientPhotos,
+    getPhotoUploadSignature,
+    savePhoto,
+    deletePhoto,
   }
 
   return <AdminContext.Provider value={value}>{props.children}</AdminContext.Provider>

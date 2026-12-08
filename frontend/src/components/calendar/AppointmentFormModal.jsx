@@ -1,14 +1,11 @@
 import { useContext, useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
-import { X } from 'lucide-react'
+import { AlertCircle, Search } from 'lucide-react'
 import { AdminContext } from '../../context/AdminContext.jsx'
 import BsDateInput from '../common/BsDateInput.jsx'
 import { bsToAdIso } from '../../utils/nepaliDate.js'
 import { patientLabel } from './calendarUtils.js'
-
-const inputClass =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600'
-const labelClass = 'mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500'
+import { Avatar, CalendarDialog, Field, btnPrimary, btnSecondary, inputClass, labelClass } from './calendarUi.jsx'
 
 // The admin books an appointment by hand after confirming with the patient.
 // defaultBsDate is a Nepali date like "2083-08-23". onSaved(appointment, adIsoDate) is called after saving.
@@ -79,6 +76,7 @@ const AppointmentFormModal = ({ defaultBsDate, onClose, onSaved }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (saving) return
 
     const next = {}
     if (!patient) next.patientId = 'Select a patient'
@@ -122,146 +120,124 @@ const AppointmentFormModal = ({ defaultBsDate, onClose, onSaved }) => {
     }
   }
 
+  const meta = (p) => [p.registrationNumber && `Reg. ${p.registrationNumber}`, p.contactNumber, p.address].filter(Boolean).join(' • ')
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-lg">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900">Book appointment</h2>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-            <X className="h-5 w-5" />
+    <CalendarDialog
+      title="Book appointment"
+      onClose={onClose}
+      footer={({ close }) => (
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={close} disabled={saving} className={btnSecondary}>
+            Cancel
+          </button>
+          <button type="submit" form="appointment-form" disabled={saving} className={btnPrimary}>
+            {saving ? 'Saving...' : duplicate ? 'Book anyway' : 'Book appointment'}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {/* Patient */}
-          <div>
-            <label htmlFor="patientSearch" className={labelClass}>
-              Patient
-            </label>
-            {patient ? (
-              <div className="flex items-center justify-between rounded-lg border border-teal-200 bg-teal-50 px-3 py-2">
-                <div className="text-sm">
-                  <p className="font-medium text-slate-900">{patientLabel(patient)}</p>
-                  <p className="text-xs text-slate-500">
-                    {[patient.registrationNumber && `Reg. ${patient.registrationNumber}`, patient.contactNumber].filter(Boolean).join(' • ') ||
-                      'No registration number or phone'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPatient(null)
-                    setDuplicate(false)
-                  }}
-                  className="text-xs font-medium text-teal-700 hover:underline"
-                >
-                  Change
-                </button>
+      )}
+    >
+      <form id="appointment-form" onSubmit={handleSubmit} noValidate className="space-y-5">
+        {/* Patient */}
+        <div>
+          <label htmlFor="patientSearch" className={labelClass}>
+            Patient
+          </label>
+          {patient ? (
+            <div className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-3">
+              <Avatar name={patientLabel(patient)} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-900">{patientLabel(patient)}</p>
+                <p className="truncate text-xs text-slate-500">
+                  {[patient.registrationNumber && `Reg. ${patient.registrationNumber}`, patient.contactNumber].filter(Boolean).join(' • ') ||
+                    'No registration number or phone'}
+                </p>
               </div>
-            ) : (
-              <>
+              <button
+                type="button"
+                onClick={() => {
+                  setPatient(null)
+                  setDuplicate(false)
+                }}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-100"
+              >
+                Change
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="patientSearch"
                   value={term}
                   onChange={(e) => setTerm(e.target.value)}
                   placeholder="Search by name, phone or registration number"
                   autoComplete="off"
-                  className={inputClass}
+                  className={`${inputClass} pl-10`}
                 />
-                {term.trim().length > 0 && !searchable && <p className="mt-1 text-xs text-slate-400">Type at least 2 characters</p>}
-                {searchable && searching && <p className="mt-1 text-xs text-slate-400">Searching...</p>}
-                {searchable && !searching && matches.length === 0 && <p className="mt-1 text-xs text-slate-500">No patients found</p>}
-                {searchable && matches.length > 0 && (
-                  <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-slate-200">
-                    {matches.map((p) => (
-                      <li key={p._id}>
-                        <button
-                          type="button"
-                          onClick={() => pickPatient(p)}
-                          className="block w-full border-b border-slate-100 px-3 py-2 text-left last:border-b-0 hover:bg-teal-50"
-                        >
-                          <span className="block text-sm font-medium text-slate-900">{patientLabel(p)}</span>
-                          <span className="block text-xs text-slate-500">
-                            {[p.registrationNumber && `Reg. ${p.registrationNumber}`, p.contactNumber, p.address].filter(Boolean).join(' • ')}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-            {errors.patientId && <p className="mt-1 text-xs text-red-600">{errors.patientId}</p>}
-          </div>
-
-          {/* Date and time */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="bsDate" className={labelClass}>
-                Date (B.S.)
-              </label>
-              <BsDateInput id="bsDate" name="bsDate" value={form.bsDate} onChange={handleDate} className={inputClass} showAd />
-              {errors.appointmentDate && <p className="mt-1 text-xs text-red-600">{errors.appointmentDate}</p>}
-            </div>
-            <div>
-              <label htmlFor="time" className={labelClass}>
-                Time
-              </label>
-              <input id="time" name="time" type="time" value={form.time} onChange={handleField} className={inputClass} />
-              {errors.appointmentTime && <p className="mt-1 text-xs text-red-600">{errors.appointmentTime}</p>}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="purpose" className={labelClass}>
-              Purpose (optional)
-            </label>
-            <input
-              id="purpose"
-              name="purpose"
-              value={form.purpose}
-              onChange={handleField}
-              maxLength={200}
-              placeholder="e.g. Root canal follow-up"
-              className={inputClass}
-            />
-            {errors.purpose && <p className="mt-1 text-xs text-red-600">{errors.purpose}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="notes" className={labelClass}>
-              Notes (optional)
-            </label>
-            <textarea id="notes" name="notes" value={form.notes} onChange={handleField} maxLength={500} rows={3} className={inputClass} />
-            {errors.notes && <p className="mt-1 text-xs text-red-600">{errors.notes}</p>}
-          </div>
-
-          {duplicate && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800" role="alert">
-              This patient already has an appointment on this date. Press &quot;Book anyway&quot; to add another one, or change the date.
-            </div>
+              </div>
+              {term.trim().length > 0 && !searchable && <p className="mt-1.5 text-xs text-slate-500">Type at least 2 characters</p>}
+              {searchable && searching && <p className="mt-1.5 text-xs text-slate-500">Searching...</p>}
+              {searchable && !searching && matches.length === 0 && <p className="mt-1.5 text-xs text-slate-500">No patients found</p>}
+              {searchable && matches.length > 0 && (
+                <ul className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                  {matches.map((p) => (
+                    <li key={p._id}>
+                      <button
+                        type="button"
+                        onClick={() => pickPatient(p)}
+                        className="flex min-h-[52px] w-full items-center gap-3 border-b border-slate-100 px-3 py-2 text-left transition-colors last:border-b-0 hover:bg-teal-50 focus:bg-teal-50 focus:outline-none"
+                      >
+                        <Avatar name={patientLabel(p)} className="h-9 w-9 text-xs" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-slate-900">{patientLabel(p)}</span>
+                          <span className="block truncate text-xs text-slate-500">{meta(p)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
+          {errors.patientId && <p className="mt-1 text-xs font-medium text-red-600">{errors.patientId}</p>}
+        </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
-            >
-              {saving ? 'Saving...' : duplicate ? 'Book anyway' : 'Book appointment'}
-            </button>
+        {/* Date and time */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Date (B.S.)" htmlFor="bsDate" error={errors.appointmentDate}>
+            <BsDateInput id="bsDate" name="bsDate" value={form.bsDate} onChange={handleDate} className={inputClass} showAd />
+          </Field>
+          <Field label="Time" htmlFor="time" error={errors.appointmentTime}>
+            <input id="time" name="time" type="time" value={form.time} onChange={handleField} className={inputClass} />
+          </Field>
+        </div>
+
+        <Field label="Purpose (optional)" htmlFor="purpose" error={errors.purpose}>
+          <input
+            id="purpose"
+            name="purpose"
+            value={form.purpose}
+            onChange={handleField}
+            maxLength={200}
+            placeholder="e.g. Root canal follow-up"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Notes (optional)" htmlFor="notes" error={errors.notes}>
+          <textarea id="notes" name="notes" value={form.notes} onChange={handleField} maxLength={500} rows={3} className={inputClass} />
+        </Field>
+
+        {duplicate && (
+          <div className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>This patient already has an appointment on this date. Press &quot;Book anyway&quot; to add another one, or change the date.</p>
           </div>
-        </form>
-      </div>
-    </div>
+        )}
+      </form>
+    </CalendarDialog>
   )
 }
 

@@ -249,10 +249,26 @@ export const createAppointment = async (req, res, next) => {
     const notes = clean(body.notes);
     if (notes.length > 500) errors.notes = 'Notes are too long (max 500 characters)';
 
+    const followUpOf = clean(body.followUpOf);
+    if (followUpOf && !mongoose.isValidObjectId(followUpOf)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment id' });
+    }
+
     if (Object.keys(errors).length) return validationFailed(res, errors);
 
     const patient = await Patient.findById(body.patientId).select('_id').lean();
     if (!patient) return res.status(404).json({ success: false, message: 'Patient not found' });
+
+    // A follow-up must come from an appointment of the same patient that was not cancelled
+    if (followUpOf) {
+      const source = await Appointment.findById(followUpOf).select('patient status').lean();
+      if (!source || String(source.patient) !== String(patient._id)) {
+        return res.status(404).json({ success: false, message: 'Original appointment not found for this patient' });
+      }
+      if (source.status === 'cancelled') {
+        return res.status(409).json({ success: false, message: 'A follow-up cannot be booked from a cancelled appointment' });
+      }
+    }
 
     // Same patient already booked on the same day: ask first, unless the admin chose to book anyway
     if (body.allowDuplicate !== true) {
@@ -277,9 +293,11 @@ export const createAppointment = async (req, res, next) => {
       purpose,
       notes,
       createdBy: req.admin._id,
+      ...(followUpOf ? { type: 'followup', followUpOf } : {}),
     });
 
-    await sendAppointment(res, 201, 'Appointment booked successfully', appointment);
+    const message = followUpOf ? 'Follow-up booked successfully' : 'Appointment booked successfully';
+    await sendAppointment(res, 201, message, appointment);
   } catch (error) {
     next(error);
   }

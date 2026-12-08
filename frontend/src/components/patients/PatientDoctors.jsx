@@ -5,8 +5,10 @@ import { AlertCircle, Ban, Pencil, Plus, Wallet } from 'lucide-react'
 import { AdminContext } from '../../context/AdminContext.jsx'
 import Spinner from '../common/Spinner.jsx'
 import Modal, { Field } from '../common/Modal.jsx'
+import AmountInput from '../common/AmountInput.jsx'
+import ModalFooter from '../common/ModalFooter.jsx'
 import ReasonModal from '../common/ReasonModal.jsx'
-import { inputClass, labelClass, primaryBtn, secondaryBtn } from '../common/formStyles.js'
+import { inputClass, primaryBtn, secondaryBtn } from '../common/formStyles.js'
 import DoctorPaymentModal from '../doctors/DoctorPaymentModal.jsx'
 import EditAssignmentModal from '../doctors/EditAssignmentModal.jsx'
 import { AMOUNT_PATTERN, formatNpr } from '../../utils/money.js'
@@ -82,11 +84,11 @@ const AssignDoctorModal = ({ treatments, initialTreatmentId, onClose, onSaved })
       ) : doctors.length === 0 ? (
         <div className="space-y-4 text-sm text-slate-600">
           <p>There are no active doctors yet. Add a doctor first.</p>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className={secondaryBtn}>
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+            <button type="button" onClick={onClose} className={`${secondaryBtn} min-h-[44px] w-full justify-center sm:min-h-0 sm:w-auto`}>
               Close
             </button>
-            <Link to="/doctors" className={primaryBtn}>
+            <Link to="/doctors" className={`${primaryBtn} min-h-[44px] w-full justify-center sm:min-h-0 sm:w-auto`}>
               Go to Doctor Payments
             </Link>
           </div>
@@ -114,30 +116,93 @@ const AssignDoctorModal = ({ treatments, initialTreatmentId, onClose, onSaved })
             </select>
           </Field>
           <Field label="Agreed payment to doctor (NPR)" htmlFor="a-amount" error={errors.agreedAmount}>
-            <input
-              id="a-amount"
-              name="agreedAmount"
-              inputMode="decimal"
-              value={form.agreedAmount}
-              onChange={handleChange}
-              placeholder="e.g. 30000"
-              className={inputClass}
-            />
+            <AmountInput id="a-amount" name="agreedAmount" value={form.agreedAmount} onChange={handleChange} placeholder="e.g. 30000" />
           </Field>
           <Field label="Note (optional)" htmlFor="a-note" error={errors.note}>
             <textarea id="a-note" name="note" rows={2} value={form.note} onChange={handleChange} placeholder="e.g. Surgery / post-op" className={inputClass} />
           </Field>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} disabled={saving} className={secondaryBtn}>
-              Cancel
-            </button>
-            <button type="submit" disabled={saving} className={primaryBtn}>
-              {saving ? 'Saving...' : 'Assign doctor'}
-            </button>
-          </div>
+          <ModalFooter onCancel={onClose} saving={saving} submitLabel="Assign doctor" />
         </form>
       )}
     </Modal>
+  )
+}
+
+// ---------- Small building blocks ----------
+const Stat = ({ label, value, tone = 'text-slate-900' }) => (
+  <div className="min-w-0">
+    <dt className="text-xs text-slate-500">{label}</dt>
+    <dd className={`mt-0.5 truncate text-sm font-semibold tabular-nums ${tone}`}>{value}</dd>
+  </div>
+)
+
+const actionBase =
+  'inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors sm:flex-none'
+
+// One doctor assignment. Same layout at every width: who + what is left to pay, progress, then actions.
+const AssignmentCard = ({ a, onPay, onEdit, onCancel }) => {
+  const cancelled = a.status === 'cancelled'
+  const agreed = Number(a.agreedAmount) || 0
+  const pct = agreed > 0 ? Math.min(100, Math.round(((Number(a.paid) || 0) / agreed) * 100)) : 0
+
+  return (
+    <li className={`rounded-xl border p-3.5 ${cancelled ? 'border-slate-200 bg-slate-100/60' : 'border-slate-200 bg-white'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className={`font-medium ${cancelled ? 'text-slate-500' : 'text-slate-900'}`}>
+            {a.doctor?._id ? (
+              <Link to={`/doctors/${a.doctor._id}`} className="hover:text-teal-700 hover:underline">
+                {a.doctor.name}
+              </Link>
+            ) : (
+              'Doctor'
+            )}
+          </p>
+          {a.doctor?.specialty && <p className="text-xs text-slate-500">{a.doctor.specialty}</p>}
+          {a.note && <p className="mt-0.5 text-xs text-slate-500">{a.note}</p>}
+          {cancelled && (
+            <p className="mt-1.5 text-xs text-slate-500">
+              <span className="mr-1.5 inline-flex rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-600">Cancelled</span>
+              {a.cancelReason}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-xs text-slate-500">Payable</p>
+          <p className={`text-base font-semibold tabular-nums ${cancelled ? 'text-slate-400' : 'text-slate-900'}`}>{formatNpr(a.payable)}</p>
+        </div>
+      </div>
+
+      <div className="mt-3" role="img" aria-label={`${pct}% of the agreed amount paid`}>
+        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className={`h-full rounded-full ${cancelled ? 'bg-slate-300' : pct >= 100 ? 'bg-green-500' : 'bg-teal-500'}`} style={{ width: `${pct}%` }} />
+        </div>
+        <div className="mt-1.5 flex justify-between text-xs text-slate-500">
+          <span>
+            Paid <span className="font-medium tabular-nums text-slate-700">{formatNpr(a.paid)}</span>
+          </span>
+          <span>
+            Agreed <span className="font-medium tabular-nums text-slate-700">{formatNpr(a.agreedAmount)}</span>
+          </span>
+        </div>
+      </div>
+
+      {!cancelled && (
+        <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
+          {a.payable > 0 && (
+            <button type="button" onClick={onPay} className={`${actionBase} border-teal-600 bg-teal-600 text-white hover:bg-teal-700`}>
+              <Wallet className="h-4 w-4" /> Pay
+            </button>
+          )}
+          <button type="button" onClick={onEdit} className={`${actionBase} border-slate-300 text-slate-700 hover:bg-slate-50`}>
+            <Pencil className="h-4 w-4" /> Edit
+          </button>
+          <button type="button" onClick={onCancel} className={`${actionBase} border-red-200 text-red-600 hover:bg-red-50`}>
+            <Ban className="h-4 w-4" /> Cancel
+          </button>
+        </div>
+      )}
+    </li>
   )
 }
 
@@ -205,7 +270,7 @@ const PatientDoctors = ({ patientId }) => {
 
   return (
     <section className="mt-6 rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b border-slate-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Doctor payments</h2>
           <p className="text-sm text-slate-500">External doctors for this patient's treatments</p>
@@ -214,13 +279,13 @@ const PatientDoctors = ({ patientId }) => {
           type="button"
           disabled={treatments.length === 0}
           onClick={() => setModal({ type: 'assign' })}
-          className={secondaryBtn}
+          className={`${secondaryBtn} min-h-[44px] w-full justify-center sm:min-h-0 sm:w-auto`}
         >
           <Plus className="h-4 w-4" /> Assign doctor
         </button>
       </div>
 
-      <div className="px-6 py-5">
+      <div className="px-4 py-4 sm:px-6 sm:py-5">
         {treatments.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
             Add a treatment in the Payments section first, then assign a doctor to it.
@@ -231,96 +296,46 @@ const PatientDoctors = ({ patientId }) => {
               const mine = assignments.filter((a) => String(a.treatment) === String(t._id))
               const hasActive = mine.some((a) => a.status === 'active')
               return (
-                <li key={t._id} className="rounded-lg border border-slate-200 p-4">
+                <li key={t._id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-medium text-slate-900">{t.title}</p>
-                    <button type="button" onClick={() => setModal({ type: 'assign', item: t })} className="text-xs font-medium text-teal-700 hover:underline">
-                      + Assign doctor
+                    <h3 className="min-w-0 font-medium text-slate-900">{t.title}</h3>
+                    <button
+                      type="button"
+                      onClick={() => setModal({ type: 'assign', item: t })}
+                      className="-mr-1 inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-teal-700 hover:bg-teal-50"
+                    >
+                      <Plus className="h-4 w-4" /> Assign doctor
                     </button>
                   </div>
 
                   {mine.length === 0 ? (
                     <p className="mt-2 text-sm text-slate-500">No doctor assigned.</p>
                   ) : (
-                    <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200">
-                      <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                          <tr>
-                            <th className="px-3 py-2 font-semibold">Doctor</th>
-                            <th className="px-3 py-2 font-semibold">Agreed</th>
-                            <th className="px-3 py-2 font-semibold">Paid</th>
-                            <th className="px-3 py-2 font-semibold">Payable</th>
-                            <th className="px-3 py-2 font-semibold">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {mine.map((a) => {
-                            const cancelled = a.status === 'cancelled'
-                            return (
-                              <tr key={a._id} className={cancelled ? 'bg-slate-50 text-slate-400' : ''}>
-                                <td className="px-3 py-2">
-                                  {a.doctor?._id ? (
-                                    <Link to={`/doctors/${a.doctor._id}`} className="font-medium hover:text-teal-700 hover:underline">
-                                      {a.doctor.name}
-                                    </Link>
-                                  ) : (
-                                    'Doctor'
-                                  )}
-                                  {a.doctor?.specialty && <span className="block text-xs text-slate-400">{a.doctor.specialty}</span>}
-                                  {a.note && <span className="block text-xs text-slate-400">{a.note}</span>}
-                                  {cancelled && <span className="block text-xs">Cancelled: {a.cancelReason}</span>}
-                                </td>
-                                <td className="whitespace-nowrap px-3 py-2">{formatNpr(a.agreedAmount)}</td>
-                                <td className="whitespace-nowrap px-3 py-2">{formatNpr(a.paid)}</td>
-                                <td className="whitespace-nowrap px-3 py-2 font-medium">{formatNpr(a.payable)}</td>
-                                <td className="px-3 py-2">
-                                  {!cancelled && (
-                                    <div className="flex flex-wrap gap-3 text-xs font-medium">
-                                      {a.payable > 0 && (
-                                        <button type="button" onClick={() => setModal({ type: 'pay', item: a })} className="inline-flex items-center gap-1 text-teal-700 hover:underline">
-                                          <Wallet className="h-3.5 w-3.5" /> Pay
-                                        </button>
-                                      )}
-                                      <button type="button" onClick={() => setModal({ type: 'edit', item: a })} className="inline-flex items-center gap-1 text-slate-600 hover:underline">
-                                        <Pencil className="h-3.5 w-3.5" /> Edit
-                                      </button>
-                                      <button type="button" onClick={() => setModal({ type: 'cancel', item: a })} className="inline-flex items-center gap-1 text-red-600 hover:underline">
-                                        <Ban className="h-3.5 w-3.5" /> Cancel
-                                      </button>
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <ul className="mt-3 space-y-2.5">
+                      {mine.map((a) => (
+                        <AssignmentCard
+                          key={a._id}
+                          a={a}
+                          onPay={() => setModal({ type: 'pay', item: a })}
+                          onEdit={() => setModal({ type: 'edit', item: a })}
+                          onCancel={() => setModal({ type: 'cancel', item: a })}
+                        />
+                      ))}
+                    </ul>
                   )}
 
                   {hasActive && (
-                    <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
-                      <div>
-                        <dt className={labelClass}>Treatment cost</dt>
-                        <dd className="text-sm font-medium text-slate-900">{t.totalCost == null ? 'Not set' : formatNpr(t.totalCost)}</dd>
-                      </div>
-                      <div>
-                        <dt className={labelClass}>Doctor agreed</dt>
-                        <dd className="text-sm font-medium text-slate-900">{formatNpr(t.doctorAgreedTotal)}</dd>
-                      </div>
-                      <div>
-                        <dt className={labelClass}>Paid to doctor</dt>
-                        <dd className="text-sm font-medium text-slate-900">{formatNpr(t.doctorPaidTotal)}</dd>
-                      </div>
-                      <div>
-                        <dt className={labelClass}>Doctor payable</dt>
-                        <dd className="text-sm font-medium text-slate-900">{formatNpr(t.doctorPayableTotal)}</dd>
-                      </div>
-                      <div>
-                        <dt className={labelClass}>Clinic gross share</dt>
-                        <dd className={`text-sm font-medium ${t.clinicShare != null && t.clinicShare < 0 ? 'text-red-600' : 'text-slate-900'}`}>
-                          {t.clinicShare == null ? '-' : formatNpr(t.clinicShare)}
-                        </dd>
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-5">
+                      <Stat label="Treatment cost" value={t.totalCost == null ? 'Not set' : formatNpr(t.totalCost)} />
+                      <Stat label="Doctor agreed" value={formatNpr(t.doctorAgreedTotal)} />
+                      <Stat label="Paid to doctor" value={formatNpr(t.doctorPaidTotal)} />
+                      <Stat label="Doctor payable" value={formatNpr(t.doctorPayableTotal)} />
+                      <div className="col-span-2 border-t border-slate-100 pt-3 sm:col-span-1 sm:border-t-0 sm:pt-0">
+                        <Stat
+                          label="Clinic gross share"
+                          value={t.clinicShare == null ? '-' : formatNpr(t.clinicShare)}
+                          tone={t.clinicShare != null && t.clinicShare < 0 ? 'text-red-600' : 'text-slate-900'}
+                        />
                       </div>
                     </dl>
                   )}

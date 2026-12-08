@@ -2,7 +2,9 @@ import { useContext, useState } from 'react'
 import { toast } from 'react-toastify'
 import { AdminContext } from '../../context/AdminContext.jsx'
 import Modal, { Field } from '../common/Modal.jsx'
-import { inputClass, primaryBtn, secondaryBtn } from '../common/formStyles.js'
+import AmountInput from '../common/AmountInput.jsx'
+import ModalFooter from '../common/ModalFooter.jsx'
+import { inputClass } from '../common/formStyles.js'
 import { AMOUNT_PATTERN, formatNpr } from '../../utils/money.js'
 
 // Change the agreed amount and note of a doctor assignment.
@@ -40,21 +42,22 @@ const EditAssignmentModal = ({ assignment, onClose, onSaved }) => {
   return (
     <Modal title="Edit doctor assignment" onClose={onClose}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <p className="text-xs text-slate-500">Already paid to the doctor: {formatNpr(assignment.paid)}. The agreed amount cannot be lower than this.</p>
+        <div className="rounded-xl bg-slate-50 p-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm text-slate-500">Already paid to the doctor</span>
+            <span className="text-sm font-semibold tabular-nums text-slate-900">{formatNpr(assignment.paid)}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">The agreed amount cannot be lower than this.</p>
+        </div>
+
         <Field label="Agreed amount (NPR)" htmlFor="ea-amount" error={errors.agreedAmount}>
-          <input id="ea-amount" name="agreedAmount" inputMode="decimal" value={form.agreedAmount} onChange={handleChange} className={inputClass} />
+          <AmountInput id="ea-amount" name="agreedAmount" value={form.agreedAmount} onChange={handleChange} />
         </Field>
         <Field label="Note (optional)" htmlFor="ea-note" error={errors.note}>
           <textarea id="ea-note" name="note" rows={2} value={form.note} onChange={handleChange} className={inputClass} />
         </Field>
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} disabled={saving} className={secondaryBtn}>
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? 'Saving...' : 'Save'}
-          </button>
-        </div>
+
+        <ModalFooter onCancel={onClose} saving={saving} submitLabel="Save changes" />
       </form>
     </Modal>
   )

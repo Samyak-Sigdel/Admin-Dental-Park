@@ -5,6 +5,7 @@ import { AdminContext } from '../../context/AdminContext.jsx'
 import Spinner from '../common/Spinner.jsx'
 import BsDateInput from '../common/BsDateInput.jsx'
 import PaymentStatusBadge from './PaymentStatusBadge.jsx'
+import TreatmentPhotos from './TreatmentPhotos.jsx'
 import { adToBs, bsToAdIso, formatBsLong, isValidBs, todayBs } from '../../utils/nepaliDate.js'
 import { AMOUNT_PATTERN, formatNpr } from '../../utils/money.js'
 
@@ -346,7 +347,7 @@ const ReasonModal = ({ title, text, confirmLabel, onClose, onSubmit }) => {
 
 // ---------- The whole payment section ----------
 const PatientPayments = ({ patientId }) => {
-  const { getPatientFinance, cancelTreatment, reversePayment } = useContext(AdminContext)
+  const { getPatientFinance, cancelTreatment, reversePayment, getPatientPhotos } = useContext(AdminContext)
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -372,6 +373,31 @@ const PatientPayments = ({ patientId }) => {
       ignore = true
     }
   }, [patientId, getPatientFinance, reloadKey])
+
+  // Photos load separately, so a photo problem never hides the payment details
+  const [photos, setPhotos] = useState([])
+  const [photoError, setPhotoError] = useState('')
+  const [photoKey, setPhotoKey] = useState(0)
+
+  useEffect(() => {
+    let ignore = false
+    const load = async () => {
+      const res = await getPatientPhotos(patientId)
+      if (ignore) return
+      if (res.success) {
+        setPhotos(res.photos)
+        setPhotoError('')
+      } else {
+        setPhotoError(res.message || 'Could not load treatment photos.')
+      }
+    }
+    load()
+    return () => {
+      ignore = true
+    }
+  }, [patientId, getPatientPhotos, photoKey])
+
+  const reloadPhotos = () => setPhotoKey((k) => k + 1)
 
   const reload = () => setReloadKey((k) => k + 1)
   const closeModal = () => setModal(null)
@@ -458,6 +484,14 @@ const PatientPayments = ({ patientId }) => {
         {/* Treatments */}
         <div>
           <h3 className="mb-2 text-sm font-semibold text-slate-900">Treatments</h3>
+          {photoError && (
+            <p className="mb-2 text-xs text-red-600" role="alert">
+              {photoError}{' '}
+              <button type="button" onClick={reloadPhotos} className="font-medium underline">
+                Try again
+              </button>
+            </p>
+          )}
           {treatments.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
               No treatment added yet. Click “Add treatment” to start. You can leave the cost blank and set it later.
@@ -521,6 +555,14 @@ const PatientPayments = ({ patientId }) => {
                         </div>
                       </>
                     )}
+
+                    <TreatmentPhotos
+                      patientId={patientId}
+                      treatmentId={t._id}
+                      photos={photos.filter((p) => p.treatment === t._id)}
+                      canUpload={!cancelled}
+                      onChanged={reloadPhotos}
+                    />
                   </li>
                 )
               })}

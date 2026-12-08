@@ -3,7 +3,10 @@ import { toast } from 'react-toastify'
 import { AdminContext } from '../../context/AdminContext.jsx'
 import Modal, { Field } from '../common/Modal.jsx'
 import BsDateInput from '../common/BsDateInput.jsx'
-import { inputClass, primaryBtn, secondaryBtn } from '../common/formStyles.js'
+import AmountInput from '../common/AmountInput.jsx'
+import ModalFooter from '../common/ModalFooter.jsx'
+import SegmentedControl from '../common/SegmentedControl.jsx'
+import { inputClass } from '../common/formStyles.js'
 import { bsToAdIso, todayBs } from '../../utils/nepaliDate.js'
 import { AMOUNT_PATTERN, formatNpr } from '../../utils/money.js'
 import { makeKey } from '../../utils/idempotency.js'
@@ -72,7 +75,7 @@ const DoctorPaymentModal = ({ options, initialId, onClose, onSaved }) => {
 
   return (
     <Modal title="Pay doctor" onClose={onClose}>
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <Field label="Assignment" htmlFor="dp-assignment" error={errors.assignmentId}>
           <select id="dp-assignment" name="assignmentId" value={form.assignmentId} onChange={handleChange} className={inputClass}>
             {options.map((o) => (
@@ -81,22 +84,34 @@ const DoctorPaymentModal = ({ options, initialId, onClose, onSaved }) => {
               </option>
             ))}
           </select>
-          {selected && (
-            <p className="mt-1 text-xs text-slate-500">
-              Agreed {formatNpr(selected.agreedAmount)} · Paid {formatNpr(selected.paid)} · Payable {formatNpr(selected.payable)}
-            </p>
-          )}
         </Field>
 
+        {selected && (
+          <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-slate-50 py-3 text-center">
+            <div className="px-2">
+              <dt className="text-xs text-slate-500">Agreed</dt>
+              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{formatNpr(selected.agreedAmount)}</dd>
+            </div>
+            <div className="px-2">
+              <dt className="text-xs text-slate-500">Paid</dt>
+              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{formatNpr(selected.paid)}</dd>
+            </div>
+            <div className="px-2">
+              <dt className="text-xs text-slate-500">Payable</dt>
+              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-teal-700">{formatNpr(selected.payable)}</dd>
+            </div>
+          </dl>
+        )}
+
         <Field label="Amount (NPR)" htmlFor="dp-amount" error={errors.amount}>
-          <input id="dp-amount" name="amount" inputMode="decimal" value={form.amount} onChange={handleChange} placeholder="e.g. 10000" className={inputClass} />
+          <AmountInput id="dp-amount" name="amount" value={form.amount} onChange={handleChange} placeholder="e.g. 10000" />
           {selected && selected.payable > 0 && (
             <button
               type="button"
               onClick={() => setForm((f) => ({ ...f, amount: String(selected.payable) }))}
-              className="mt-1 text-xs font-medium text-teal-700 hover:underline"
+              className="mt-2 inline-flex min-h-[36px] items-center rounded-full bg-teal-50 px-3 text-xs font-medium text-teal-700 hover:bg-teal-100"
             >
-              Fill the full payable amount ({formatNpr(selected.payable)})
+              Pay full {formatNpr(selected.payable)}
             </button>
           )}
         </Field>
@@ -115,33 +130,17 @@ const DoctorPaymentModal = ({ options, initialId, onClose, onSaved }) => {
           />
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Method" htmlFor="dp-method" error={errors.method}>
-            <select id="dp-method" name="method" value={form.method} onChange={handleChange} className={inputClass}>
-              {METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Reference (optional)" htmlFor="dp-ref" error={errors.reference}>
-            <input id="dp-ref" name="reference" value={form.reference} onChange={handleChange} placeholder="Voucher / cheque no." className={inputClass} />
-          </Field>
-        </div>
+        <SegmentedControl name="method" label="Method" options={METHODS} value={form.method} onChange={handleChange} error={errors.method} />
+
+        <Field label="Reference (optional)" htmlFor="dp-ref" error={errors.reference}>
+          <input id="dp-ref" name="reference" value={form.reference} onChange={handleChange} placeholder="Voucher / cheque no." className={inputClass} />
+        </Field>
 
         <Field label="Note (optional)" htmlFor="dp-note" error={errors.note}>
           <textarea id="dp-note" name="note" rows={2} value={form.note} onChange={handleChange} className={inputClass} />
         </Field>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} disabled={saving} className={secondaryBtn}>
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? 'Saving...' : 'Record payment'}
-          </button>
-        </div>
+        <ModalFooter onCancel={onClose} saving={saving} submitLabel="Record payment" />
       </form>
     </Modal>
   )

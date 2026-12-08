@@ -4,6 +4,8 @@ export const APPOINTMENT_STATUSES = ['upcoming', 'completed', 'cancelled', 'resc
 // "upcoming" and "rescheduled" are both appointments that still have to happen
 export const ACTIVE_APPOINTMENT_STATUSES = ['upcoming', 'rescheduled'];
 export const REMINDER_STATUSES = ['not_contacted', 'contacted', 'confirmed', 'unable_to_reach'];
+// A follow-up is a normal appointment that was booked from an earlier one
+export const APPOINTMENT_TYPES = ['appointment', 'followup'];
 
 // 24-hour time, e.g. 09:30 or 14:00. Always means Nepal time.
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -31,6 +33,11 @@ const appointmentSchema = new mongoose.Schema(
     purpose: { type: String, trim: true, maxlength: 200, default: '' },
     notes: { type: String, trim: true, maxlength: 500, default: '' },
     status: { type: String, enum: APPOINTMENT_STATUSES, default: 'upcoming' },
+
+    // Older records have no type, which simply means a normal appointment
+    type: { type: String, enum: APPOINTMENT_TYPES, default: 'appointment' },
+    // The appointment this follow-up was booked from
+    followUpOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment', default: null },
 
     // Cancelled appointments are kept (never deleted) and can be recalled
     cancelledAt: { type: Date, default: null },

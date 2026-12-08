@@ -1,5 +1,5 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { CalendarPlus, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { AdminContext } from '../context/AdminContext.jsx'
 import Spinner from '../components/common/Spinner.jsx'
 import BsDateInput from '../components/common/BsDateInput.jsx'
@@ -11,6 +11,7 @@ import AppointmentItem from '../components/calendar/AppointmentItem.jsx'
 import AppointmentFormModal from '../components/calendar/AppointmentFormModal.jsx'
 import AppointmentDetailsModal from '../components/calendar/AppointmentDetailsModal.jsx'
 import { STATUS_OPTIONS } from '../components/calendar/calendarUtils.js'
+import { btnPrimary, btnSecondary, iconBtn, inputClass } from '../components/calendar/calendarUi.jsx'
 import {
   BS_MAX_YEAR,
   BS_MIN_YEAR,
@@ -29,12 +30,6 @@ import {
   weekdayOfAdIso,
 } from '../utils/nepaliDate.js'
 
-const inputClass =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600'
-
-const navButtonClass =
-  'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40'
-
 const MODES = [
   { value: 'month', label: 'Month' },
   { value: 'week', label: 'Week' },
@@ -51,6 +46,7 @@ const Calendar = () => {
 
   const [filters, setFilters] = useState({ search: '', contact: '', status: '' })
   const [debounced, setDebounced] = useState(filters)
+  const [showFilters, setShowFilters] = useState(false)
 
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -247,6 +243,22 @@ const Calendar = () => {
     setSelectedIso(addDaysAdIso(selectedIso, dir * (mode === 'week' ? 7 : 1)))
   }
 
+  // Swipe left / right on a phone to go to the next / previous period
+  const touchStart = useRef(null)
+  const onTouchStart = (e) => {
+    const t = e.touches[0]
+    touchStart.current = { x: t.clientX, y: t.clientY }
+  }
+  const onTouchEnd = (e) => {
+    const s = touchStart.current
+    touchStart.current = null
+    if (!s) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - s.x
+    const dy = t.clientY - s.y
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) shift(dx < 0 ? 1 : -1)
+  }
+
   const handleGoTo = (e) => {
     e.preventDefault()
     const ad = bsToAdIso(goTo)
@@ -262,6 +274,7 @@ const Calendar = () => {
 
   const setFilter = (name, value) => setFilters((f) => ({ ...f, [name]: value }))
   const filtersActive = Boolean(filters.search || filters.contact || filters.status)
+  const advancedCount = [filters.contact, filters.status].filter(Boolean).length
 
   const openBooking = () => {
     const iso = selectedIso >= todayIso ? selectedIso : todayIso
@@ -282,17 +295,27 @@ const Calendar = () => {
     setRefreshKey((k) => k + 1)
   }
 
+  // A follow-up was booked: close the window and show its date. Filters are cleared so it is not hidden.
+  const handleFollowUp = (appointment, ad) => {
+    const empty = { search: '', contact: '', status: '' }
+    setDetail(null)
+    setFilters(empty)
+    setDebounced(empty)
+    jumpToIso(ad)
+    setRefreshKey((k) => k + 1)
+  }
+
   // Search results (all dates). In the month view they sit in the side panel, in the week and day views below the calendar.
   const resultsPanel = (
     <>
-      <h3 className="text-sm font-semibold text-slate-900">Search results{resultsLoading ? '' : ` (${results.length})`}</h3>
-      <p className="mb-3 text-xs text-slate-500">All dates. Click a date to open it in the calendar.</p>
+      <h3 className="text-base font-semibold text-slate-900">Search results{resultsLoading ? '' : ` (${results.length})`}</h3>
+      <p className="mb-3 text-xs text-slate-500">All dates. Tap a date to open it in the calendar.</p>
       {resultsLoading ? (
         <Spinner label="Searching..." className="py-4" />
       ) : results.length === 0 ? (
-        <p className="text-sm text-slate-500">No appointments match your search.</p>
+        <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-500">No appointments match your search.</p>
       ) : (
-        <ul className={mode === 'month' ? 'space-y-2' : 'grid gap-2 sm:grid-cols-2 xl:grid-cols-3'}>
+        <ul className={mode === 'month' ? 'space-y-2.5' : 'grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3'}>
           {results.map((a) => (
             <AppointmentItem key={a._id} appointment={a} showDate onPickDate={jumpToIso} onOpen={setDetail} />
           ))}
@@ -305,45 +328,58 @@ const Calendar = () => {
   const dayPanel = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-900">
-          {BS_WEEKDAYS[weekdayOfAdIso(selectedIso)]}, {formatBsLong(selectedIso)}
-        </h3>
-        <button type="button" onClick={() => setMode('day')} className="shrink-0 text-xs font-medium text-teal-700 hover:underline">
-          Open day view
-        </button>
-      </div>
-      <p className="mb-3 text-xs text-slate-500">
-        {formatAd(selectedIso)} • {dayList.length} appointment{dayList.length === 1 ? '' : 's'}
-      </p>
-      {dayList.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-center">
-          <p className="text-sm text-slate-500">No appointments on this date.</p>
-          <button type="button" onClick={openBooking} className="mt-2 text-sm font-medium text-teal-700 hover:underline">
-            Book one
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-slate-900">
+            {BS_WEEKDAYS[weekdayOfAdIso(selectedIso)]}, {formatBsLong(selectedIso)}
+          </h3>
+          <p className="text-xs text-slate-500">
+            {formatAd(selectedIso)} • {dayList.length} appointment{dayList.length === 1 ? '' : 's'}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={openBooking}
+            aria-label="Book appointment on this date"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-teal-700 transition-colors hover:bg-teal-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+          <button type="button" onClick={() => setMode('day')} className="rounded-lg px-2 py-1.5 text-xs font-medium text-teal-700 hover:bg-teal-100">
+            Day view
           </button>
         </div>
-      ) : (
-        <ul className="space-y-2">
-          {dayList.map((a) => (
-            <AppointmentItem key={a._id} appointment={a} onOpen={setDetail} />
-          ))}
-        </ul>
-      )}
+      </div>
+      <div className="mt-3">
+        {dayList.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
+            <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+              <CalendarPlus className="h-5 w-5" />
+            </span>
+            <p className="mt-2 text-sm text-slate-500">No appointments on this date.</p>
+            <button type="button" onClick={openBooking} className="mt-1 text-sm font-medium text-teal-700 hover:underline">
+              Book one
+            </button>
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {dayList.map((a) => (
+              <AppointmentItem key={a._id} appointment={a} onOpen={setDetail} />
+            ))}
+          </ul>
+        )}
+      </div>
     </>
   )
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Calendar</h1>
+          <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">Calendar</h1>
           <p className="text-sm text-slate-500">Patient appointments in the Nepali (B.S.) calendar</p>
         </div>
-        <button
-          type="button"
-          onClick={openBooking}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
-        >
+        <button type="button" onClick={openBooking} className={`${btnPrimary} hidden sm:inline-flex`}>
           <Plus className="h-4 w-4" /> Book appointment
         </button>
       </div>
@@ -351,98 +387,111 @@ const Calendar = () => {
       <AppointmentSummaryCards summary={summary} periodLabel={`In ${monthLabel}`} />
 
       {/* Search and filters */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={filters.search}
-              onChange={(e) => setFilter('search', e.target.value)}
-              placeholder="Search patient name"
-              aria-label="Search by patient name"
-              className={`${inputClass} pl-9`}
-            />
-          </div>
-          <input
-            value={filters.contact}
-            onChange={(e) => setFilter('contact', e.target.value)}
-            placeholder="Search contact number"
-            aria-label="Search by contact number"
-            inputMode="tel"
-            className={inputClass}
-          />
-          <select
-            value={filters.status}
-            onChange={(e) => setFilter('status', e.target.value)}
-            aria-label="Filter by status"
-            className={inputClass}
-          >
-            {STATUS_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <form onSubmit={handleGoTo} noValidate className="flex gap-2">
-            <BsDateInput
-              id="goTo"
-              name="goTo"
-              value={goTo}
-              onChange={(v) => {
-                setGoTo(v)
-                setGoToError('')
-              }}
-              className={inputClass}
-              aria-label="Go to a Nepali date"
-            />
+      <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+          <div className="flex gap-2 lg:w-72 lg:shrink-0">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={filters.search}
+                onChange={(e) => setFilter('search', e.target.value)}
+                placeholder="Search patient name"
+                aria-label="Search by patient name"
+                className={`${inputClass} pl-10`}
+              />
+            </div>
             <button
-              type="submit"
-              className="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={showFilters}
+              className={`relative inline-flex h-[46px] items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors lg:hidden ${
+                showFilters ? 'border-teal-600 bg-teal-50 text-teal-700' : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+              }`}
             >
-              Go
+              <SlidersHorizontal className="h-4 w-4" />
+              <span className="hidden min-[400px]:inline">Filters</span>
+              {advancedCount > 0 && (
+                <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-teal-600 px-1 text-[11px] font-semibold text-white">{advancedCount}</span>
+              )}
             </button>
-          </form>
+          </div>
+
+          <div className={`${showFilters ? 'grid' : 'hidden'} gap-3 sm:grid-cols-2 lg:grid lg:flex-1 lg:grid-cols-3`}>
+            <input
+              value={filters.contact}
+              onChange={(e) => setFilter('contact', e.target.value)}
+              placeholder="Search contact number"
+              aria-label="Search by contact number"
+              inputMode="tel"
+              className={inputClass}
+            />
+            <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} aria-label="Filter by status" className={inputClass}>
+              {STATUS_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <form onSubmit={handleGoTo} noValidate className="flex gap-2 sm:col-span-2 lg:col-span-1">
+              <div className="min-w-0 flex-1">
+                <BsDateInput
+                  id="goTo"
+                  name="goTo"
+                  value={goTo}
+                  onChange={(v) => {
+                    setGoTo(v)
+                    setGoToError('')
+                  }}
+                  className={inputClass}
+                  aria-label="Go to a Nepali date"
+                />
+              </div>
+              <button type="submit" className={`${btnSecondary} shrink-0`}>
+                Go to date
+              </button>
+            </form>
+          </div>
         </div>
-        {goToError && <p className="mt-2 text-xs text-red-600">{goToError}</p>}
+        {goToError && <p className="mt-2 text-xs font-medium text-red-600">{goToError}</p>}
         {filtersActive && (
           <button
             type="button"
             onClick={() => setFilters({ search: '', contact: '', status: '' })}
-            className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
+            className="mt-3 inline-flex items-center gap-1 rounded-lg text-xs font-medium text-teal-700 hover:underline"
           >
-            <X className="h-3 w-3" /> Clear filters
+            <X className="h-3.5 w-3.5" /> Clear filters
           </button>
         )}
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           {error}
         </div>
       )}
 
       <div>
         {/* Navigation and the Month / Week / Day switcher */}
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => shift(-1)} disabled={!canShift(-1)} aria-label="Previous" className={navButtonClass}>
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={() => shift(1)} disabled={!canShift(1)} aria-label="Next" className={navButtonClass}>
-            <ChevronRight className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => jumpToIso(todayIso)}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Today
-          </button>
-          <div className="ml-1">
-            <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => shift(-1)} disabled={!canShift(-1)} aria-label="Previous" className={iconBtn}>
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={() => shift(1)} disabled={!canShift(1)} aria-label="Next" className={iconBtn}>
+              <ChevronRight className="h-5 w-5" />
+            </button>
           </div>
 
-          <div className="ml-auto inline-flex rounded-lg border border-slate-300 bg-white p-0.5" role="tablist" aria-label="Calendar view">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-lg font-semibold leading-tight text-slate-900 sm:text-xl">{title}</h2>
+            {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
+          </div>
+
+          <button type="button" onClick={() => jumpToIso(todayIso)} className={`${btnSecondary} !min-h-[40px]`}>
+            Today
+          </button>
+
+          <div className="order-last grid w-full grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 sm:order-none sm:w-auto" role="tablist" aria-label="Calendar view">
             {MODES.map((m) => (
               <button
                 key={m.value}
@@ -450,8 +499,8 @@ const Calendar = () => {
                 role="tab"
                 aria-selected={mode === m.value}
                 onClick={() => setMode(m.value)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  mode === m.value ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                  mode === m.value ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {m.label}
@@ -462,9 +511,9 @@ const Calendar = () => {
 
         {loading && <Spinner label="Loading appointments..." className="py-2" />}
 
-        {mode === 'month' && (
-          <div className="grid gap-5 lg:grid-cols-3">
-            <div className="lg:col-span-2">
+        <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} aria-busy={loading}>
+          {mode === 'month' && (
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
               <MonthView
                 year={view.year}
                 month={view.month}
@@ -473,30 +522,43 @@ const Calendar = () => {
                 todayIso={todayIso}
                 onSelect={setSelectedIso}
               />
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 lg:sticky lg:top-20">{searching ? resultsPanel : dayPanel}</div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">{searching ? resultsPanel : dayPanel}</div>
-          </div>
-        )}
+          )}
 
-        {mode === 'week' && (
-          <WeekView
-            weekStartIso={weekStartIso}
-            byDate={byDate}
-            selectedIso={selectedIso}
-            todayIso={todayIso}
-            onOpenDay={openDay}
-            onOpen={setDetail}
-          />
-        )}
+          {mode === 'week' && (
+            <WeekView
+              weekStartIso={weekStartIso}
+              byDate={byDate}
+              selectedIso={selectedIso}
+              todayIso={todayIso}
+              onSelect={setSelectedIso}
+              onOpenDay={openDay}
+              onOpen={setDetail}
+            />
+          )}
 
-        {mode === 'day' && <DayView list={dayList} onOpen={setDetail} onBook={openBooking} />}
+          {mode === 'day' && <DayView list={dayList} onOpen={setDetail} onBook={openBooking} />}
+        </div>
 
-        {mode !== 'month' && searching && <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">{resultsPanel}</div>}
+        {mode !== 'month' && searching && <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">{resultsPanel}</div>}
       </div>
+
+      {/* Phones: the booking button floats above the bottom bar */}
+      <button
+        type="button"
+        onClick={openBooking}
+        aria-label="Book appointment"
+        className="fixed bottom-20 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-teal-600 text-white shadow-lg shadow-teal-900/20 transition-colors hover:bg-teal-700 active:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 sm:hidden"
+      >
+        <Plus className="h-6 w-6" />
+      </button>
 
       {booking && <AppointmentFormModal defaultBsDate={booking.bsDate} onClose={() => setBooking(null)} onSaved={handleSaved} />}
 
-      {detail && <AppointmentDetailsModal appointment={detail} onClose={() => setDetail(null)} onChanged={handleChanged} />}
+      {detail && (
+        <AppointmentDetailsModal appointment={detail} onClose={() => setDetail(null)} onChanged={handleChanged} onFollowUp={handleFollowUp} />
+      )}
     </div>
   )
 }

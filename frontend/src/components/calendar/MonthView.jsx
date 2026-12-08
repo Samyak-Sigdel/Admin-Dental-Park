@@ -1,18 +1,11 @@
 import { useMemo } from 'react'
-import {
-  BS_WEEKDAYS_SHORT,
-  addDaysAdIso,
-  bsMonthStartWeekday,
-  bsPartsToAdIso,
-  daysInBsMonth,
-  formatTime12,
-} from '../../utils/nepaliDate.js'
+import { BS_WEEKDAYS_SHORT, addDaysAdIso, bsMonthStartWeekday, bsPartsToAdIso, daysInBsMonth, formatTime12 } from '../../utils/nepaliDate.js'
 import { STATUS_STYLES, patientLabel } from './calendarUtils.js'
 
 const AD_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MAX_CHIPS = 3
 
-// A Nepali (B.S.) month grid, Sunday to Saturday.
+// A Nepali (B.S.) month grid, Sunday to Saturday. Saturday (the weekly holiday) is tinted.
 // month is 0 (Baisakh) to 11 (Chaitra). byDate is a Map: AD date "2026-12-07" -> list of appointments.
 const MonthView = ({ year, month, byDate, selectedIso, todayIso, onSelect }) => {
   const cells = useMemo(() => {
@@ -30,17 +23,17 @@ const MonthView = ({ year, month, byDate, selectedIso, todayIso, onSelect }) => 
 
   if (!cells) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-red-600" role="alert">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-red-600" role="alert">
         This month is outside the supported Nepali calendar range.
       </div>
     )
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
-        {BS_WEEKDAYS_SHORT.map((name) => (
-          <div key={name} className="px-1 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
+        {BS_WEEKDAYS_SHORT.map((name, i) => (
+          <div key={name} className={`py-2.5 text-center text-xs font-medium sm:text-sm ${i === 6 ? 'text-rose-500' : 'text-slate-500'}`}>
             {name}
           </div>
         ))}
@@ -48,13 +41,15 @@ const MonthView = ({ year, month, byDate, selectedIso, todayIso, onSelect }) => 
 
       <div className="grid grid-cols-7">
         {cells.map((cell, index) => {
+          const edge = index % 7 === 6 ? '' : 'border-r'
           if (!cell) {
-            return <div key={`blank-${index}`} className="min-h-16 border-b border-r border-slate-100 bg-slate-50/60 sm:min-h-28" />
+            return <div key={`blank-${index}`} className={`min-h-[3.75rem] border-b border-slate-100 bg-slate-50/50 sm:min-h-[7.5rem] ${edge}`} />
           }
 
           const list = byDate.get(cell.iso) || []
           const isToday = cell.iso === todayIso
           const isSelected = cell.iso === selectedIso
+          const isSaturday = index % 7 === 6
           const adDay = Number(cell.iso.slice(8, 10))
           const adLabel = adDay === 1 ? `${AD_MONTHS[Number(cell.iso.slice(5, 7)) - 1]} 1` : String(adDay)
 
@@ -64,45 +59,48 @@ const MonthView = ({ year, month, byDate, selectedIso, todayIso, onSelect }) => 
               type="button"
               onClick={() => onSelect(cell.iso)}
               aria-label={`${cell.day}, ${list.length} appointments`}
-              className={`flex min-h-16 flex-col border-b border-r border-slate-100 p-1 text-left transition-colors hover:bg-teal-50/50 sm:min-h-28 sm:p-1.5 ${
-                isSelected ? 'bg-teal-50 ring-2 ring-inset ring-teal-600' : 'bg-white'
+              aria-pressed={isSelected}
+              className={`group relative flex min-h-[3.75rem] flex-col items-center border-b border-slate-100 p-1 text-left transition-colors focus:outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 sm:min-h-[7.5rem] sm:items-stretch sm:p-1.5 ${edge} ${
+                isSelected ? 'z-10 bg-teal-50 ring-2 ring-inset ring-teal-600' : 'bg-white hover:bg-slate-50 active:bg-slate-100'
               }`}
             >
-              <span className="flex items-start justify-between">
+              <span className="flex w-full items-start justify-center sm:justify-between">
                 <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold sm:text-sm ${
-                    isToday ? 'bg-teal-600 text-white' : 'text-slate-800'
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                    isToday ? 'bg-teal-600 text-white' : isSaturday ? 'text-rose-500' : 'text-slate-800'
                   }`}
                 >
                   {cell.day}
                 </span>
-                <span className="text-[10px] text-slate-400">{adLabel}</span>
+                <span className="mt-1 hidden text-[10px] text-slate-400 sm:block">{adLabel}</span>
               </span>
 
               {/* Larger screens: a short line for each appointment */}
-              <span className="mt-1 hidden flex-col gap-0.5 sm:flex">
+              <span className="mt-1 hidden w-full flex-col gap-0.5 sm:flex">
                 {list.slice(0, MAX_CHIPS).map((a) => {
                   const style = STATUS_STYLES[a.status] || STATUS_STYLES.upcoming
                   return (
                     <span
                       key={a._id}
-                      className={`block truncate rounded border px-1 text-[11px] leading-5 ${style.chip} ${
+                      title={`${a.type === 'followup' ? 'Follow-up - ' : ''}${formatTime12(a.appointmentTime)} ${patientLabel(a.patient)}`}
+                      className={`flex items-center gap-1 truncate rounded-md border px-1.5 text-[11px] leading-5 ${style.chip} ${
                         a.status === 'cancelled' ? 'line-through' : ''
                       }`}
                     >
-                      {formatTime12(a.appointmentTime)} {patientLabel(a.patient)}
+                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
+                      <span className="truncate">
+                        {formatTime12(a.appointmentTime)} {patientLabel(a.patient)}
+                      </span>
                     </span>
                   )
                 })}
-                {list.length > MAX_CHIPS && (
-                  <span className="px-1 text-[11px] font-medium text-slate-500">+{list.length - MAX_CHIPS} more</span>
-                )}
+                {list.length > MAX_CHIPS && <span className="px-1 text-[11px] font-medium text-slate-500">+{list.length - MAX_CHIPS} more</span>}
               </span>
 
-              {/* Small screens: coloured dots */}
+              {/* Phones: coloured dots */}
               {list.length > 0 && (
-                <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
-                  {list.slice(0, 6).map((a) => (
+                <span className="mt-1 flex flex-wrap justify-center gap-0.5 sm:hidden">
+                  {list.slice(0, 4).map((a) => (
                     <span key={a._id} className={`h-1.5 w-1.5 rounded-full ${(STATUS_STYLES[a.status] || STATUS_STYLES.upcoming).dot}`} />
                   ))}
                 </span>

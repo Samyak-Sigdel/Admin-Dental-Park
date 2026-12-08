@@ -3,7 +3,10 @@ import { toast } from 'react-toastify'
 import { AdminContext } from '../../context/AdminContext.jsx'
 import Modal, { Field } from '../common/Modal.jsx'
 import BsDateInput from '../common/BsDateInput.jsx'
-import { inputClass, primaryBtn, secondaryBtn } from '../common/formStyles.js'
+import AmountInput from '../common/AmountInput.jsx'
+import ModalFooter from '../common/ModalFooter.jsx'
+import SegmentedControl from '../common/SegmentedControl.jsx'
+import { inputClass } from '../common/formStyles.js'
 import { bsToAdIso, todayBs } from '../../utils/nepaliDate.js'
 import { AMOUNT_PATTERN } from '../../utils/money.js'
 import { makeKey } from '../../utils/idempotency.js'
@@ -78,7 +81,26 @@ const ExpenseModal = ({ categories, onClose, onSaved }) => {
 
   return (
     <Modal title="Add expense" onClose={onClose}>
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Amount (NPR)" htmlFor="ex-amount" error={errors.amount}>
+            <AmountInput id="ex-amount" name="amount" value={form.amount} onChange={handleChange} placeholder="e.g. 25000" />
+          </Field>
+          <Field label="Date (B.S.)" htmlFor="ex-date" error={errors.expenseDate}>
+            <BsDateInput
+              id="ex-date"
+              name="expenseDate"
+              value={form.expenseDate}
+              onChange={(v) => {
+                setForm((f) => ({ ...f, expenseDate: v }))
+                if (errors.expenseDate) setErrors((er) => ({ ...er, expenseDate: '' }))
+              }}
+              className={inputClass}
+              showAd
+            />
+          </Field>
+        </div>
+
         <Field label="Category" htmlFor="ex-category" error={errors.category}>
           <select id="ex-category" name="category" value={form.category} onChange={handleChange} className={inputClass}>
             {categories.map((c) => (
@@ -97,61 +119,27 @@ const ExpenseModal = ({ categories, onClose, onSaved }) => {
               placeholder="Type your own category, e.g. Food"
               maxLength={40}
               autoFocus
+              aria-label="New category name"
               className={`${inputClass} mt-2`}
             />
           )}
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Amount (NPR)" htmlFor="ex-amount" error={errors.amount}>
-            <input id="ex-amount" name="amount" inputMode="decimal" value={form.amount} onChange={handleChange} placeholder="e.g. 25000" className={inputClass} />
-          </Field>
-          <Field label="Date (B.S.)" htmlFor="ex-date" error={errors.expenseDate}>
-            <BsDateInput
-              id="ex-date"
-              name="expenseDate"
-              value={form.expenseDate}
-              onChange={(v) => {
-                setForm((f) => ({ ...f, expenseDate: v }))
-                if (errors.expenseDate) setErrors((er) => ({ ...er, expenseDate: '' }))
-              }}
-              className={inputClass}
-              showAd
-            />
-          </Field>
-        </div>
-
         <Field label="Paid to (optional)" htmlFor="ex-payee" error={errors.payee}>
           <input id="ex-payee" name="payee" value={form.payee} onChange={handleChange} placeholder="Person or company paid" className={inputClass} />
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Method" htmlFor="ex-method" error={errors.method}>
-            <select id="ex-method" name="method" value={form.method} onChange={handleChange} className={inputClass}>
-              {METHODS.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Reference (optional)" htmlFor="ex-ref" error={errors.reference}>
-            <input id="ex-ref" name="reference" value={form.reference} onChange={handleChange} placeholder="Bill / voucher no." className={inputClass} />
-          </Field>
-        </div>
+        <SegmentedControl name="method" label="Method" options={METHODS} value={form.method} onChange={handleChange} error={errors.method} />
+
+        <Field label="Reference (optional)" htmlFor="ex-ref" error={errors.reference}>
+          <input id="ex-ref" name="reference" value={form.reference} onChange={handleChange} placeholder="Bill / voucher no." className={inputClass} />
+        </Field>
 
         <Field label="Note (optional)" htmlFor="ex-note" error={errors.note}>
           <textarea id="ex-note" name="note" rows={2} value={form.note} onChange={handleChange} className={inputClass} />
         </Field>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} disabled={saving} className={secondaryBtn}>
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? 'Saving...' : 'Save expense'}
-          </button>
-        </div>
+        <ModalFooter onCancel={onClose} saving={saving} submitLabel="Save expense" />
       </form>
     </Modal>
   )

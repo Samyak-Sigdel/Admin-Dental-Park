@@ -52,7 +52,7 @@ const parseBoundaries = (value) => {
 
 // GET /api/accounting/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD&boundaries=d1,d2,...
 // "from" is included, "to" is NOT included. No dates = all time.
-// "boundaries" (optional) gives a month-by-month trend.
+// "boundaries" (optional) gives a trend with one value per slice.
 export const getAccountingDashboard = async (req, res, next) => {
   try {
     const { from, to, boundaries } = req.query;
@@ -73,6 +73,7 @@ export const getAccountingDashboard = async (req, res, next) => {
       doctorPaid,
       expenseTotal,
       expenseRows,
+      methodRows,
       pricedTreatments,
       unpricedCount,
       allPricedTreatments,
@@ -86,6 +87,11 @@ export const getAccountingDashboard = async (req, res, next) => {
       Expense.aggregate([
         { $match: { status: 'valid', ...dateMatch('expenseDate', fromDate, toDate) } },
         { $group: { _id: '$category', total: { $sum: '$amount' } } },
+      ]),
+      // Money received, split by payment method
+      PatientPayment.aggregate([
+        { $match: { status: 'valid', ...dateMatch('paymentDate', fromDate, toDate) } },
+        { $group: { _id: '$method', total: { $sum: '$amount' } } },
       ]),
       Treatment.find({ ...periodTreatmentFilter, totalCost: { $ne: null } }).select('totalCost').lean(),
       Treatment.countDocuments({ ...periodTreatmentFilter, totalCost: null }),
@@ -147,6 +153,9 @@ export const getAccountingDashboard = async (req, res, next) => {
       outstanding: { patientDue, doctorPayable },
       expensesByCategory: expenseRows
         .map((r) => ({ category: r._id, total: round2(r.total) }))
+        .sort((a, b) => b.total - a.total),
+      incomeByMethod: methodRows
+        .map((r) => ({ method: r._id || 'Other', total: round2(r.total) }))
         .sort((a, b) => b.total - a.total),
       trend,
     });
